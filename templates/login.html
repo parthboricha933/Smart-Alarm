@@ -1,0 +1,38 @@
+<!-- templates/login.html -->
+{% extends "base.html" %}
+
+{% block title %}Login - Smart Travel Alarm{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h1>Smart <span>Travel Alarm</span></h1>
+        <p class="auth-subtitle">Never miss your stop again 🚉</p>
+        
+        <form method="POST" action="{{ url_for('login') }}">
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email" required placeholder="you@example.com" autocomplete="email">
+            </div>
+            
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" required placeholder="••••••••" autocomplete="current-password">
+            </div>
+            
+            <div class="form-options">
+                <label class="remember-me">
+                    <input type="checkbox" name="remember"> Remember me
+                </label>
+                <a href="{{ url_for('signup') }}" class="forgot-link">Create account</a>
+            </div>
+            
+            <button type="submit" class="btn-primary">🔓 Log In</button>
+        </form>
+        
+        <p class="auth-footer">
+            New here? <a href="{{ url_for('signup') }}">Sign up for free</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

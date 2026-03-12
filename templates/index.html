@@ -1,0 +1,304 @@
+<!-- templates/index.html -->
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Smart Travel Alarm{% endblock %}
+
+{% block content %}
+<header>
+    <h1>Smart <span>Travel Alarm</span></h1>
+    
+    <!-- Three Dot Menu -->
+    <div class="menu-container">
+        <button class="menu-toggle" onclick="toggleMenu()">⋮</button>
+        <div class="menu-dropdown" id="appMenu">
+            <a href="{{ url_for('profile') }}">👤 Profile</a>
+            <a href="#" onclick="openSettings()">⚙️ Settings</a>
+            <a href="#" onclick="openToneSelector()">🔔 Change Alarm Tone</a>
+            <a href="{{ url_for('profile') }}#history">📜 Travel History</a>
+            <a href="{{ url_for('logout') }}" class="logout">🚪 Logout</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <!-- Location Card -->
+    <div class="card" id="location-card">
+        <h3>1. Enable GPS</h3>
+        <p style="color:var(--text-muted); font-size: 0.9rem; margin-bottom: 10px;">Allow location access to track your movement.</p>
+        <button class="btn-primary" onclick="enableLocation()">📍 Enable Location Services</button>
+    </div>
+
+    <!-- Destination Card -->
+    <div class="card hidden" id="destination-card">
+        <h3>2. Set Destination</h3>
+        <input type="text" id="destination-input" placeholder="Search station or place...">
+        
+        <!-- Saved Places -->
+        <div class="saved-places">
+            <span class="place-chip" onclick="setQuickDest('Home', 51.5074, -0.1278)">🏠 Home</span>
+            <span class="place-chip" onclick="setQuickDest('Work', 51.5155, -0.1415)">💼 Work</span>
+            <span class="place-chip" onclick="setQuickDest('College', 51.5240, -0.1340)">🎓 College</span>
+        </div>
+        
+        <button class="btn-primary mt-2" onclick="setDestination()">🚩 Set Destination</button>
+        <button class="btn-secondary mt-2" onclick="wakeNextStop()">⏰ Wake me at next stop</button>
+    </div>
+
+    <!-- Map Container -->
+    <div class="map-placeholder" id="map-container">
+        <iframe 
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2482.243586418974!2d-0.174617684229567!3d51.52929787964032!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x48761ad5b38b966b%3A0x5a91b78886f6ccc9!2sLord%27s%20Cricket%20Ground!5e0!3m2!1sen!2sus!4v1698765432109" 
+            width="100%" height="100%" style="border:0;" allowfullscreen loading="lazy">
+        </iframe>
+        <div class="map-markers">
+            <span class="marker marker-user" id="user-marker"></span>
+            <span class="marker marker-dest" id="dest-marker"></span>
+        </div>
+        <p class="map-caption">🗺️ Live tracking active</p>
+    </div>
+
+    <!-- Dashboard Stats -->
+    <div class="card hidden" id="dashboard-card">
+        <div class="dashboard">
+            <div class="stat-box">
+                <div class="stat-value" id="dist-display">-- km</div>
+                <div class="stat-label">Distance Left</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="eta-display">-- min</div>
+                <div class="stat-label">Time Left</div>
+            </div>
+        </div>
+        <p id="status-msg" class="text-center mt-2" style="color: var(--accent);"></p>
+        <button class="btn-danger mt-2" onclick="stopTracking()">🛑 Stop Tracking</button>
+    </div>
+
+    <!-- Quick Settings -->
+    <div class="card">
+        <h4>⚡ Quick Settings</h4>
+        <div class="quick-settings">
+            <label>Alert at: 
+                <select id="quick-alert-time" onchange="updateQuickSetting('alert_time', this.value)">
+                    <option value="3">3 min</option>
+                    <option value="5" selected>5 min</option>
+                    <option value="10">10 min</option>
+                </select>
+            </label>
+            <label class="toggle">
+                <input type="checkbox" id="quick-vibration" checked onchange="updateQuickSetting('vibration', this.checked)">
+                <span>Vibration</span>
+            </label>
+        </div>
+    </div>
+</main>
+
+<!-- Settings Modal -->
+<div id="settings-modal" class="modal">
+    <div class="modal-content">
+        <h3>⚙️ App Settings</h3>
+        <form id="settings-form" method="POST" action="{{ url_for('update_settings') }}">
+            <div class="setting-row">
+                <span>Alert Time Before (Min)</span>
+                <input type="number" name="alert_time" id="alert-threshold" value="{{ settings.alert_time }}" min="1" max="30">
+            </div>
+            <div class="setting-row">
+                <span>Avg Speed (km/h)</span>
+                <select name="avg_speed" id="avg-speed">
+                    <option value="30" {% if settings.avg_speed == 30 %}selected{% endif %}>Slow (30)</option>
+                    <option value="50" {% if settings.avg_speed == 50 %}selected{% endif %}>Normal (50)</option>
+                    <option value="80" {% if settings.avg_speed == 80 %}selected{% endif %}>Fast (80)</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <span>Vibration</span>
+                <input type="checkbox" name="vibration" id="vib-toggle" {% if settings.vibration_enabled %}checked{% endif %}>
+            </div>
+            <button type="submit" class="btn-primary">💾 Save Settings</button>
+        </form>
+        <button class="btn-secondary mt-2" onclick="closeModal('settings-modal')">Close</button>
+    </div>
+</div>
+
+<!-- Alarm Tone Selector Modal -->
+<div id="tone-modal" class="modal">
+    <div class="modal-content">
+        <h3>🔔 Select Alarm Tone</h3>
+        
+        <div class="tone-list">
+            {% for tone in alarm_tones %}
+            <label class="tone-option {% if tone.id == settings.alarm_tone %}selected{% endif %}">
+                <input type="radio" name="alarm_tone" value="{{ tone.id }}" 
+                       {% if tone.id == settings.alarm_tone %}checked{% endif %}
+                       onchange="selectTone('{{ tone.id }}')">
+                <span>{{ tone.name }}</span>
+                {% if not tone.is_default %}
+                <a href="{{ url_for('delete_tone', filename=tone.id) }}" 
+                   class="delete-tone" onclick="return confirm('Delete this tone?')">🗑️</a>
+                {% endif %}
+            </label>
+            {% endfor %}
+        </div>
+        
+        <div class="upload-section">
+            <p>Or upload your own:</p>
+            <form method="POST" action="{{ url_for('upload_tone') }}" enctype="multipart/form-data">
+                <input type="file" name="tone_file" accept=".mp3,.wav,.ogg" required>
+                <button type="submit" class="btn-secondary">📤 Upload</button>
+            </form>
+            <small>MP3, WAV, or OGG (max 16MB)</small>
+        </div>
+        
+        <button class="btn-primary mt-2" onclick="saveToneSelection()">✅ Use This Tone</button>
+        <button class="btn-secondary" onclick="closeModal('tone-modal')">Cancel</button>
+    </div>
+</div>
+
+<!-- Alarm Overlay -->
+<div id="alert-overlay">
+    <div class="alarm-icon">🚉</div>
+    <h1>WAKE UP!</h1>
+    <p>Your stop "{{ destination_name or 'your destination' }}" is arriving!</p>
+    <button class="btn-secondary" onclick="dismissAlarm()">I'm Awake ✅</button>
+</div>
+
+<!-- Audio Elements -->
+<audio id="alarm-default" loop>
+    <source src="https://assets.mixkit.co/sfx/preview/mixkit-alarm-digital-clock-beep-989.mp3" type="audio/mpeg">
+</audio>
+{% if settings.alarm_tone and settings.alarm_tone != 'default' %}
+<audio id="alarm-custom" loop>
+    <source src="{{ url_for('uploaded_file', filename=settings.alarm_tone) }}" type="audio/mpeg">
+</audio>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Global variables for alarm
+let currentAlarmTone = "{{ settings.alarm_tone }}";
+let alertThreshold = {{ settings.alert_time }};
+let vibrationEnabled = {{ 'true' if settings.vibration_enabled else 'false' }};
+
+// Menu toggle
+function toggleMenu() {
+    document.getElementById('appMenu').classList.toggle('show');
+}
+
+// Close menu when clicking outside
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.menu-container')) {
+        document.getElementById('appMenu').classList.remove('show');
+    }
+});
+
+// Modal functions
+function openSettings() {
+    document.getElementById('settings-modal').style.display = 'flex';
+    toggleMenu();
+}
+
+function openToneSelector() {
+    document.getElementById('tone-modal').style.display = 'flex';
+    toggleMenu();
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).style.display = 'none';
+}
+
+// Tone selection
+function selectTone(toneId) {
+    document.querySelectorAll('.tone-option').forEach(el => el.classList.remove('selected'));
+    event.target.closest('.tone-option').classList.add('selected');
+}
+
+function saveToneSelection() {
+    const selectedTone = document.querySelector('input[name="alarm_tone"]:checked')?.value;
+    if (selectedTone) {
+        currentAlarmTone = selectedTone;
+        fetch('/profile/settings', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: `alarm_tone=${selectedTone}`
+        }).then(() => {
+            closeModal('tone-modal');
+            alert('Alarm tone updated! 🔔');
+        });
+    }
+}
+
+// Quick settings update
+function updateQuickSetting(key, value) {
+    fetch('/profile/settings', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `${key}=${value}`
+    });
+    
+    if (key === 'alert_time') alertThreshold = parseInt(value);
+    if (key === 'vibration') vibrationEnabled = value === 'true' || value === true;
+}
+
+// Get active alarm audio element
+function getAlarmAudio() {
+    if (currentAlarmTone === 'default') {
+        return document.getElementById('alarm-default');
+    }
+    return document.getElementById('alarm-custom') || document.getElementById('alarm-default');
+}
+
+// Play alarm with user settings
+function playAlarm() {
+    const audio = getAlarmAudio();
+    audio.volume = 1.0;
+    audio.play().catch(e => console.log('Audio play:', e));
+    
+    if (vibrationEnabled && navigator.vibrate) {
+        navigator.vibrate([1000, 500, 1000, 500, 2000]);
+    }
+}
+
+// Override triggerAlarm to use user settings
+const originalTriggerAlarm = typeof triggerAlarm === 'function' ? triggerAlarm : null;
+function triggerAlarm() {
+    if (originalTriggerAlarm) originalTriggerAlarm();
+    playAlarm();
+    
+    // Show notification
+    if (Notification.permission === 'granted') {
+        new Notification('🚉 Smart Travel Alarm', {
+            body: 'Your stop is arriving!',
+            icon: 'https://cdn-icons-png.flaticon.com/512/684/684908.png'
+        });
+    }
+}
+
+// Initialize on load
+document.addEventListener('DOMContentLoaded', () => {
+    // Load user settings from server
+    fetch('/api/user-settings')
+        .then(r => r.json())
+        .then(data => {
+            alertThreshold = data.alert_time;
+            vibrationEnabled = data.vibration;
+            currentAlarmTone = data.alarm_tone;
+        });
+    
+    // Request notification permission
+    if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+    }
+    
+    // Enable audio after first interaction
+    document.addEventListener('click', () => {
+        ['alarm-default', 'alarm-custom'].forEach(id => {
+            const audio = document.getElementById(id);
+            if (audio) {
+                audio.play().then(() => { audio.pause(); audio.currentTime = 0; }).catch(() => {});
+            }
+        });
+    }, { once: true });
+});
+</script>
+{% endblock %}

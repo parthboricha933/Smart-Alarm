@@ -1,0 +1,42 @@
+<!-- templates/signup.html -->
+{% extends "base.html" %}
+
+{% block title %}Sign Up - Smart Travel Alarm{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h1>Join <span>Smart Travel</span></h1>
+        <p class="auth-subtitle">Create your free account</p>
+        
+        <form method="POST" action="{{ url_for('signup') }}">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" required minlength="3" placeholder="traveler123" autocomplete="username">
+            </div>
+            
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email" required placeholder="you@example.com" autocomplete="email">
+            </div>
+            
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" required minlength="6" placeholder="••••••••" autocomplete="new-password">
+                <small>Minimum 6 characters</small>
+            </div>
+            
+            <div class="form-group">
+                <label>Confirm Password</label>
+                <input type="password" name="confirm_password" required placeholder="••••••••" autocomplete="new-password">
+            </div>
+            
+            <button type="submit" class="btn-primary">✨ Create Account</button>
+        </form>
+        
+        <p class="auth-footer">
+            Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

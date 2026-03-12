@@ -1,0 +1,138 @@
+<!-- templates/profile.html -->
+{% extends "base.html" %}
+
+{% block title %}Profile - {{ user.username }}{% endblock %}
+
+{% block content %}
+<header>
+    <h1>👤 My Profile</h1>
+    <a href="{{ url_for('dashboard') }}" class="back-btn">← Back to Map</a>
+</header>
+
+<main class="profile-main">
+    <!-- Profile Card -->
+    <div class="card profile-card">
+        <div class="profile-header">
+            <div class="avatar">{{ user.username[0]|upper }}</div>
+            <div>
+                <h2>{{ user.username }}</h2>
+                <p class="email">{{ user.email }}</p>
+                <small>Member since {{ user.created_at.strftime('%B %Y') }}</small>
+            </div>
+        </div>
+        
+        <!-- Update Profile Form -->
+        <form method="POST" class="profile-form">
+            <input type="hidden" name="action" value="update_profile">
+            
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" value="{{ user.username }}" required minlength="3">
+            </div>
+            
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" name="email" value="{{ user.email }}" required>
+            </div>
+            
+            <button type="submit" class="btn-primary">💾 Update Profile</button>
+        </form>
+        
+        <!-- Change Password -->
+        <div class="password-section">
+            <h4>🔐 Change Password</h4>
+            <form method="POST" class="password-form">
+                <input type="hidden" name="action" value="change_password">
+                
+                <div class="form-group">
+                    <label>Current Password</label>
+                    <input type="password" name="current_password" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" name="new_password" required minlength="6">
+                </div>
+                
+                <div class="form-group">
+                    <label>Confirm New Password</label>
+                    <input type="password" name="confirm_password" required>
+                </div>
+                
+                <button type="submit" class="btn-secondary">🔄 Change Password</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Alarm Tones -->
+    <div class="card" id="tones">
+        <h3>🔔 My Alarm Tones</h3>
+        <div class="tone-grid">
+            {% for tone in alarm_tones %}
+            <div class="tone-card {% if tone.id == settings.alarm_tone %}active{% endif %}">
+                <span class="tone-name">{{ tone.name }}</span>
+                <button class="btn-sm" onclick="previewTone('{{ tone.id }}')">▶️ Preview</button>
+                {% if tone.id == settings.alarm_tone %}
+                <span class="badge">✓ Active</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        
+        <div class="upload-box">
+            <form method="POST" action="{{ url_for('upload_tone') }}" enctype="multipart/form-data">
+                <input type="file" name="tone_file" accept=".mp3,.wav,.ogg" required>
+                <button type="submit" class="btn-secondary">📤 Upload New Tone</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Travel History -->
+    <div class="card" id="history">
+        <h3>📜 Travel History</h3>
+        {% if history %}
+        <ul class="history-list">
+            {% for item in history %}
+            <li class="history-item">
+                <div class="history-info">
+                    <strong>📍 {{ item.destination }}</strong>
+                    <span class="history-date">{{ item.date.strftime('%b %d, %Y') }}</span>
+                    {% if item.distance_km %}
+                    <span class="history-distance">{{ item.distance_km }} km</span>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-state">No trips yet. Start tracking to see your history! 🗺️</p>
+        {% endif %}
+    </div>
+</main>
+
+<!-- Preview Audio -->
+<audio id="preview-audio"></audio>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function previewTone(toneId) {
+    const audio = document.getElementById('preview-audio');
+    
+    if (toneId === 'default') {
+        audio.src = 'https://assets.mixkit.co/sfx/preview/mixkit-alarm-digital-clock-beep-989.mp3';
+    } else {
+        audio.src = `/uploads/${toneId}`;
+    }
+    
+    audio.play().catch(e => alert('Click anywhere to enable audio'));
+}
+
+// Enable audio on first click
+document.addEventListener('click', () => {
+    const audio = document.getElementById('preview-audio');
+    audio.play().then(() => audio.pause()).catch(() => {});
+}, { once: true });
+</script>
+{% endblock %}
